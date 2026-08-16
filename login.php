@@ -1,23 +1,20 @@
 <?php
 session_start();
 
-// 1. Processa a autenticação SOMENTE quando o formulário for enviado via POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // Conexão com o banco de dados
     $connect = mysqli_connect("localhost", "root", "Lu1701#hen", "codigo");
 
     if (!$connect) {
         die("Falha na conexão com o banco de dados: " . mysqli_connect_error());
     }
 
-    // Pega e higieniza os campos sem gerar avisos (Warnings)
     $email = isset($_POST['email']) ? trim($_POST['email']) : '';
     $senhaInput = isset($_POST['senha']) ? $_POST['senha'] : '';
 
     if (!empty($email) && !empty($senhaInput)) {
 
-        // Consulta preparada para segurança contra SQL Injection
+        
         $stmt = $connect->prepare("SELECT id_usuario, nome, email, senha, id_condominio, tipo_usuario FROM usuarios WHERE email = ?");
         $stmt->bind_param("s", $email);
         $stmt->execute();
@@ -26,19 +23,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($resultado && $resultado->num_rows > 0) {
             $usuario = $resultado->fetch_assoc();
 
-            // Valida MD5 ou password_hash do PHP
+            
             $senhaValida = (md5($senhaInput) === $usuario['senha']) || password_verify($senhaInput, $usuario['senha']);
 
             if ($senhaValida) {
-                // Salva dados cruciais do usuário na Sessão
+                
                 $_SESSION['id_usuario']    = $usuario['id_usuario'];
                 $_SESSION['nome_usuario']  = $usuario['nome'];
                 $_SESSION['id_condominio'] = $usuario['id_condominio'];
                 $_SESSION['tipo_usuario']  = $usuario['tipo_usuario'];
 
-                // Redireciona para o controlador principal do painel (painel.php)
                 if ($usuario['tipo_usuario'] === 'Administrador') {
-                    header("Location: painel.php");
+                    header("Location: PainelAdmin.php");
                     exit();
                 } else {
                     header("Location: PainelMord.php");
@@ -47,7 +43,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // Se e-mail/senha não baterem
         echo "<script>
             alert('Login e/ou Senha incorretos');
             window.location.href = 'login.php';

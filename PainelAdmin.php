@@ -1,3 +1,94 @@
+<?php
+session_start();
+
+if (!isset($_SESSION['id_condominio'])) {
+    header('Location: login.php');
+    exit;
+}
+
+$id_condominio = $_SESSION['id_condominio'];
+$id_usuario_logado = $_SESSION['id_usuario'] ?? 1; 
+
+$conn = new mysqli('localhost', 'root', 'Lu1701#hen', 'codigo');
+
+if ($conn->connect_error) {
+    die("Falha na conexão: " . $conn->connect_error);
+}
+
+$sql = "
+    SELECT 
+        COUNT(*) AS total,
+        SUM(CASE WHEN status = 'pendente' THEN 1 ELSE 0 END) AS pendentes,
+        SUM(CASE WHEN status = 'em andamento' THEN 1 ELSE 0 END) AS em_andamento,
+        SUM(CASE WHEN status = 'resolvida' THEN 1 ELSE 0 END) AS resolvidas
+    FROM denuncias
+    WHERE id_condominio = ?
+";
+$stmt = $conn->prepare($sql);
+$stmt->bind_param('i', $id_condominio);
+$stmt->execute();
+$dados = $stmt->get_result()->fetch_assoc();
+
+$total_denuncias =$dados['total'] ?? 0;
+$total_pendentes= $dados['pendentes'] ?? 0;
+$total_andamento= $dados['em_andamento'] ?? 0;
+$total_resolvidas = $dados['resolvidas'] ?? 0;
+$stmt->close();
+$sql_meses ="
+select
+month(data_denuncias) as mes,
+count(*) as total
+from denuncias 
+where id_condominio = ? and year(data_denuncias) = 2026
+group by month(data_denuncias)
+";
+
+$stmt_meses =$conn->prepare($sql_meses);
+$stmt_meses->bind_param('i', $id_condominio);
+$stmt_meses->execute();
+$res_meses = $stmt_meses->get_result();
+$denuncias_por_mes = array_fill(1, 12, 0);
+
+while ($row = $res_meses->fetch_assoc()){
+    $denuncias_por_mes[(int)$row['mes']]=(int)$row['total'];
+}
+$stmt_meses->close();
+
+$max_escala = max(max($denuncias_por_mes), 12);
+$mes_atual_num =(int)date('n');
+
+$sql_recentes = "
+     SELECT d.id_denuncias, d.titulo, d.categoria, d.status, d.data_denuncias, u.apartamento
+     FROM denuncias d
+     JOIN usuarios u ON u.id_usuario = d.id_usuario
+     WHERE d.id_condominio =?
+     ORDER BY d.data_denuncias DESC, d.id_denuncias DESC
+     LIMIT 4
+";
+$stmt_recentes = $conn->prepare($sql_recentes);
+$stmt_recentes->bind_param('i', $id_condominio);
+$stmt_recentes->execute();
+$denuncias_recentes = $stmt_recentes->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt_recentes->close();
+
+$icones_categoria = [
+    'Iluminação' => 'fa-lightbulb',
+    'Manutenção' => 'fa-wrench',
+    'Limpeza' => 'fa-broom',
+    'Segurança' => 'fa-shield-alt',
+    '~Convivência' => 'fa-users',
+];
+
+$status_config = [
+    'pendente' =>['label' => 'Peneente', 'badge' => 'badge-pendente', 'dot' => 'dot-red'],
+    'em andamento' =>['label' => 'Em Andamento', 'badge' => 'badge-andamento', 'dot' => 'dot-blue'],
+    'resolvida' =>['label' => 'Resolvida', 'badge' => 'badge-resolvida', 'dot' => 'dot-green'],
+    'rejeitada' =>['label' => 'Rejeitada', 'badge' => 'badge-rejeitada', 'dot' => 'dot-gray'],
+];
+
+$conn->close();
+
+?>
 
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -12,10 +103,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="painel.css">
 </head>
-
 <body>
 
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
             <div class="logo-icon">
                 <i class="fas fa-home text-white"></i>
@@ -62,9 +152,12 @@
 
 
         <header class="topbar">
+            
+           
             <div class="topbar-title">
                 <h2>Painel</h2>
                 <p id="data-extenso"></p>
+              
             </div>
             <script>
                 window.addEventListener('DOMContentLoaded', () => {
@@ -109,7 +202,7 @@
 
 
                     <form action="salvar.php" method="Post">
-                        <input type="hidden" name="id_usuario" value="1">
+                        <input type="hidden" name="id_usuario" value="<?= htmlspecialchars($id_usuario_logado) ?>">
 
                         <div class="form-group">
                             <label for="titulo">TÍTULO</label>
@@ -138,6 +231,10 @@
                                 </select>
                             </div>
                         </div>
+                        <div class="form-group">
+                           <label for="local">LOCAL</label>
+                             <input type="text" id="local" name="local" placeholder="Ex: Bloco A, Garagem vaga 12..." required maxlength="100">
+                        </div>
 
                         <div class="form-group">
                             <label for="descricao">DESCRIÇÃO DETALHADA</label>
@@ -147,7 +244,7 @@
                         </div>
                         <div class="modal-footer">
                             <button type="button" id="btnCancelar" class="btn-cancelar">Cancelar</button>
-                            <button type="submit" class="btn-registrar">Registrar Denúncia</button>
+                            <button type="submit"  class="btn-registrar">Registrar Denúncia</button>
                         </div>
                     </form>
 
@@ -206,43 +303,44 @@
                     <div class="card-header">
                         <div>
                             <h3>Denúncias por Mês</h3>
-                            <p>Histórico de 2026</p>
+                            <p>Histórico de <?= date('Y') ?></p>
                         </div>
                         <i class="fas fa-chart-line" style="color: var(--text-muted)"></i>
                     </div>
 
                     <div class="chart-container">
                         <div class="y-axis">
-                            <span>12</span>
-                            <span>9</span>
-                            <span>6</span>
-                            <span>3</span>
+                            <span><?= $max_escala?></span>
+                            <span><?= round($max_escala * 0.75)?></span>
+                            <span><?= round($max_escala * 0.50)?></span>
+                            <span><?= round($max_escala * 0.25)?></span>
                             <span>0</span>
                         </div>
                         <div class="bars-area">
-                            <div class="bar-group">
-                                <div class="bar" style="height: 33%;"></div>
-                                <span class="x-axis-label">Jan</span>
+                              <?php
+                            $nomes_meses= [
+                                1 => 'Jan', 2 => 'Fev', 3 => 'Mar', 4 => 'Abr',
+                                5 => 'Mai', 6 => 'Jun', 7 => 'Jul', 8 => 'Ago',
+                                9 => 'Set', 10 => 'Out', 11 => 'Nov', 12 => 'Dez'
+                            ];
+
+                            for ($mes = 1; $mes <= 12; $mes++) {
+                            $total_mes = $denuncias_por_mes[$mes];
+                            $altura_porcentagem = $max_escala> 0 ? round(($total_mes/$max_escala)*100) : 0;
+                            $is_current = ($mes === $mes_atual_num) ? 'current' :'';
+                            
+                            ?>
+                            <div class="bar-group" title="<?= $total_mes?> denuncias(s) em <?= $nomes_meses[$mes]?>">
+                                <div class="bar <?= $is_current?>" style="height: <?= $altura_porcentagem?>%;"></div>
+                                <span class="x-axis-label"><?=$nomes_meses[$mes]?></span>
                             </div>
-                            <div class="bar-group">
-                                <div class="bar" style="height: 58%;"></div>
-                                <span class="x-axis-label">Fev</span>
-                            </div>
-                            <div class="bar-group">
-                                <div class="bar" style="height: 41%;"></div>
-                                <span class="x-axis-label">Mar</span>
-                            </div>
-                            <div class="bar-group">
-                                <div class="bar" style="height: 75%;"></div>
-                                <span class="x-axis-label">Abr</span>
-                            </div>
-                            <div class="bar-group">
-                                <div class="bar current" style="height: 50%;"></div>
-                                <span class="x-axis-label">Mai</span>
-                            </div>
-                        </div>
+                            <?php 
+                            } 
+                            ?>
+                     
                     </div>
                 </div>
+            </div>
 
 
                 <div class="card">
@@ -284,6 +382,29 @@
                     <div class="card-header">
                         <h3>Denúncias Recentes</h3>
                     </div>
+                    <?php if (empty($denuncias_recentes)): ?>
+                        <p class="empty-state">Nenhuma denúncia registrada ainda.</p>
+                        <?php else: ?>
+                            <?php foreach ($denuncias_recentes as $d):
+                            $s = $status_config[$d['status']] ?? $status_config['pendente'];
+                            $icone = $icones_categoria[$d['categoria']] ?? 'fa-exclamation-triangle';
+                            $codigo = sprintf('DEN-%03d', $d['id_denuncias']);
+                            $data_formatada =date('d/m/Y', strtotime($d['data_denuncias'])); 
+                                ?>
+                                <div class="denuncia-item">
+                                    <div class="denuncia-icone"><i class="fas <?= $icone ?>"></i></div>
+                                    <div class="denuncia-conteudo">
+                                        <div class="denuncia-codigo">
+                                            <?= $codigo?>
+                                            <span class="dot <?= $s['dot']?>"></span>
+                                        </div>
+                                        <div class="denuncia-titulo"><?= htmlspecialchars($d['titulo'])?></div>
+                                        <div class="denuncia-meta"><?= htmlspecialchars($d['apartamento'])?>.<?= $data_formatada?></div>
+                                    </div>
+                                    <span class="badge <?= $s['badge']?>"><?= $s['label']?></span>
+                                </div>
+                                <?php endforeach;?>
+                            <?php endif;?>
                 </div>
                 <div class="card">
                     <div class="card-header">
