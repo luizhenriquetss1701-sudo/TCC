@@ -256,7 +256,7 @@ $total_registros = count($denuncias);
                                         </span>
                                     </td>
                                     <td>
-                                        <select class="action-select" onchange="atualizarStatus(<?= $d['id_denuncias'] ?>, this.value)">
+                                        <select class="action-select" onchange="atualizarStatus(<?= $d['id_denuncias'] ?>, this.value, this)">
                                             <option value="pendente" <?= $d['status'] == 'pendente' ? 'selected' : '' ?>>Pendente</option>
                                             <option value="em andamento" <?= $d['status'] == 'em andamento' ? 'selected' : '' ?>>Em Andamento</option>
                                             <option value="resolvida" <?= $d['status'] == 'resolvida' ? 'selected' : '' ?>>Resolvida</option>
@@ -284,29 +284,25 @@ $total_registros = count($denuncias);
             btnCancelar.addEventListener('click', () => modal.close());
         }
 
-        function atualizarStatus(id, novoStatus) {
+        function atualizarStatus(id, novoStatus, selectElement) {
     const formData = new URLSearchParams();
     formData.append('id', id);
     formData.append('status', novoStatus);
 
     fetch('AtualizarStatus.php', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded'
-        },
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: formData.toString()
     })
     .then(response => response.json())
     .then(data => {
-       if (data.sucesso) {
+        if (data.sucesso) {
             const linha = selectElement.closest('tr');
             const statusPill = linha.querySelector('.status-pill');
             if (statusPill) {
-                
                 statusPill.className = 'status-pill';
                 const statusClass = 'status-' + novoStatus.replace(/\s+/g, '-');
                 statusPill.classList.add(statusClass);
-
                 statusPill.textContent = novoStatus.charAt(0).toUpperCase() + novoStatus.slice(1);
             }
         } else {
@@ -318,6 +314,3 @@ $total_registros = count($denuncias);
         alert('Ocorreu um erro ao conectar com o servidor.');
     });
 }
-    </script>
-</body>
-</html>

@@ -20,7 +20,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $descricao_usuario = $_POST['descricao'] ?? '';
     $data_denuncias = date('Y-m-d'); 
 
-    // Busca informações do usuário no condomínio
     $sql_user = "SELECT u.apartamento, u.id_condominio, c.bloco 
                  FROM usuarios u 
                  INNER JOIN condominio c ON u.id_condominio = c.id_condominio 
@@ -43,7 +42,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
     $stmt_user->close();
 
-    // Query de inserção ajustada (sem o $$)
     $sql_insert = "INSERT INTO denuncias (titulo, descricao, local, categoria, prioridade, data_denuncias, id_usuario, id_condominio) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
     
     $stmt_insert = $conexao->prepare($sql_insert);
@@ -51,8 +49,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if (!$stmt_insert) {
         die("Erro ao preparar consulta: " . $conexao->error);
     }
-
-    // Associa os parâmetros corretos
     $stmt_insert->bind_param("ssssssii", $titulo, $descricao_usuario, $local, $categoria, $prioridade, $data_denuncias, $id_usuario, $id_condominio);
 
     if ($stmt_insert->execute()) {
