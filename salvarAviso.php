@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($titulo !== '' && $descricao !== '' && $data_limite) {
         $sql = "INSERT INTO alertas (tipo, valor, titulo, descricao, notificado, data_limite, status, id_condominio)
                 VALUES (?, ?, ?, ?, ?, ?, 'ativo', ?)";
-        $stmt = $conn->prepare($sql);
+        $stmt = $conexao->prepare($sql);
         $stmt->bind_param('sdssssi', $tipo, $valor, $titulo, $descricao, $notificado, $data_limite, $id_condominio);
         $stmt->execute();
         $stmt->close();

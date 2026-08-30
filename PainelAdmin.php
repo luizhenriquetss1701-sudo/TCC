@@ -9,11 +9,25 @@ if (!isset($_SESSION['id_condominio'])) {
 $id_condominio = $_SESSION['id_condominio'];
 $id_usuario_logado = $_SESSION['id_usuario'] ?? 1; 
 
-$conn = new mysqli('localhost', 'root', 'Lu1701#hen', 'codigo');
+$conn = new mysqli('localhost', 'root', '', 'codigo');
 
 if ($conn->connect_error) {
     die("Falha na conexão: " . $conn->connect_error);
 }
+$sql_alertas_urgentes = "
+    SELECT id_alertas, titulo, data_limite, status
+    FROM alertas
+    WHERE id_condominio = ? AND status != 'resolvido'
+    ORDER BY data_limite ASC
+    LIMIT 3
+    ";
+    $stmt_alertas = $conn->prepare($sql_alertas_urgentes);
+    $stmt_alertas->bind_param('i', $id_condominio);
+    $stmt_alertas->execute();
+    $alertas_urgentes = $stmt_alertas->get_result()-> fetch_all(MYSQLI_ASSOC);
+    $stmt_alertas->close();
+
+    $hoje_alertas = date('Y-m-d');
 
 $sql = "
     SELECT 
@@ -116,29 +130,24 @@ $conn->close();
             </div>
         </div>
 
-        <nav class="sidebar-nav">
+                <nav class="sidebar-nav">
             <a href="PainelAdmin.php" class="nav-item active">
                 <i class="fas fa-th-large"></i> Painel
             </a>
             <a href="DenunciasAdmin.php" class="nav-item">
                 <i class="fas fa-exclamation-triangle"></i> Denúncias
-
             </a>
             <a href="AlertasAdmin.php" class="nav-item">
                 <i class="far fa-bell"></i> Alertas
-
             </a>
             <a href="EncomendasAdmin.php" class="nav-item">
                 <i class="fas fa-box"></i> Encomendas
-
+            </a>
+            <a href="MoradoresAdmin.php" class="nav-item">
+                <i class="fas fa-users"></i> Moradores
             </a>
             <a href="PerfilAdmin.php" class="nav-item">
                 <i class="fas fa-user"></i> Conta
-
-            </a>
-            <a href="AdicionarConAdmin.php" class="nav-item">
-                <i class="fas fa-plus"></i> Adicionar Conta
-
             </a>
         </nav>
 
@@ -406,11 +415,28 @@ $conn->close();
                                 <?php endforeach;?>
                             <?php endif;?>
                 </div>
-                <div class="card">
+                 <div class="card">
                     <div class="card-header">
                         <h3>Alertas Urgentes</h3>
                     </div>
-                </div>
+                    <ul class="alertas-urgentes-list">
+                        <?php if (empty($alertas_urgentes)):?>
+                            <p class="empty-state">Nenhuma alerta pemdente.</p>
+                        <?php else: ?>
+                          <?php foreach ($alertas_urgentes as $a):
+                            $vencido = $a['data_limite'] < $hoje_alertas;
+                          ?>
+                          <li class="alerta-urgente-item">
+                            <span class="alerta-urgente-titulo"><?=
+                            htmlspecialchars($a['titulo'])?></span>
+                             <span class="alerta-urgente-status <?= $vencido ? 'vencido' : 'no-prazo' ?>">
+                        <?= $vencido ? 'Vencido' : 'No prazo · ' . date('d/m/Y', strtotime($a['data_limite'])) ?>
+                    </span>
+                   </li>
+                 <?php endforeach; ?>
+                 <?php endif; ?>
+              </ul>
+              </div>
             </section>
 
         </main>

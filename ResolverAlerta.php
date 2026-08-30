@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_alertas'])) {
     $id_condominio = $_SESSION['id_condominio'];
 
     $sql = "UPDATE alertas SET status = 'resolvido' WHERE id_alertas = ? AND id_condominio = ?";
-    $stmt = $conn->prepare($sql);
+    $stmt = $conexao->prepare($sql);
     $stmt->bind_param('ii', $id_alertas, $id_condominio);
     $stmt->execute();
     $stmt->close();

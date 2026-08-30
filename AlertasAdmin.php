@@ -14,7 +14,7 @@ $sql = "SELECT id_alertas, tipo, valor, titulo, descricao, notificado, data_limi
         FROM alertas
         WHERE id_condominio = ?
         ORDER BY data_limite ASC";
-$stmt = $conn->prepare($sql);
+$stmt = $conexao->prepare($sql);
 $stmt->bind_param('i', $id_condominio);
 $stmt->execute();
 $result = $stmt->get_result();
@@ -36,7 +36,6 @@ while ($row = $result->fetch_assoc()) {
 }
 $stmt->close();
  
-// Mapeia tipo -> rótulo e classe de cor do badge
 function badgeTipo($tipo)
 {
     $map = [
@@ -85,13 +84,14 @@ function badgeTipo($tipo)
             <a href="EncomendasAdmin.php" class="nav-item">
                 <i class="fas fa-box"></i> Encomendas
             </a>
+            <a href="MoradoresAdmin.php" class="nav-item ">
+                <i class="fas fa-users"></i> Moradores
+            </a>
             <a href="PerfilAdmin.php" class="nav-item">
                 <i class="fas fa-user"></i> Conta
             </a>
-            <a href="AdicionarConAdmin.php" class="nav-item">
-                <i class="fas fa-plus"></i> Adicionar Conta
-            </a>
         </nav>
+
  
         <div class="sidebar-footer">
             v1.0.0 · Maio 2026

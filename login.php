@@ -3,7 +3,7 @@ session_start();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $connect = mysqli_connect("localhost", "root", "Lu1701#hen", "codigo");
+    $connect = mysqli_connect("localhost", "root", "", "codigo");
 
     if (!$connect) {
         die("Falha na conexão com o banco de dados: " . mysqli_connect_error());

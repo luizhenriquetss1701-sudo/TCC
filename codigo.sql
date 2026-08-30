@@ -26,6 +26,8 @@ id_denuncias int auto_increment primary key,
 titulo varchar (300) not null,
 descricao text not null,
 categoria varchar (50) not null,
+prioridade ENUM('Baixa', 'Média', 'Alta') DEFAULT 'Média',
+local VARCHAR(100) NOT NULL,
 status enum ('pendente', 'em andamento', 'resolvida', 'rejeitada') default 'pendente',
 data_denuncias date not null,
 id_usuario int not null,
@@ -68,32 +70,22 @@ select COUNT(*) AS total_pendentes From denuncias WHERE status = 'pendente';
  
  select COUNT(*) AS total_resolvido From denuncias WHERE status = 'resolvida';
  
- INSERT INTO condominio (nome, bloco) VALUES 
-('Residencial Vista Verde', 'A'),
-('Residencial Vista Verde', 'B');
+ INSERT INTO condominio (nome, bloco) 
+VALUES ('Residencial Bella Vista', 'A');
 
--- Inserindo Usuários (Atenção: CPF, Email, Telefone e Ap precisam ser únicos por causa da regra UNIQUE)
-INSERT INTO usuarios (nome, senha, cpf, email, telefone, apartamento, tipo_usuario, id_condominio) VALUES 
-('Carlos Andrade', 'senha123', '12345678901', 'carlos@email.com', '11999998888', 'Ap 12', 'Administrador', 1),
-('Ana Souza', 'senha456', '98765432100', 'ana@email.com', '11988887777', 'Ap 34', 'Morador', 1),
-('Bruno Lima', 'senha789', '45678912300', 'bruno@email.com', '11977776666', 'Ap 56', 'Morador', 2);
+INSERT INTO usuarios (nome, senha, cpf, email, telefone, apartamento, tipo_usuario, id_condominio) 
+VALUES ('João Silva', MD5('senha123'), '12345678901', 'joao@email.com', '11987654321', '101', 'Administrador', 1);
 
--- Inserindo Denúncias (Criadas com status diferentes para testar seus SELECTs)
-INSERT INTO denuncias (titulo, descricao, categoria, status, data_denuncias, id_usuario, id_condominio) VALUES 
-('Barulho de madrugada', 'Morador do andar de cima com som alto após as 22h.', 'Barulho', 'pendente', '2026-08-10', 2, 1),
-('Infiltração na garagem', 'Vazamento de água na vaga de número 15.', 'Estrutura', 'em andamento', '2026-08-09', 2, 1),
-('Lâmpada queimada', 'Lâmpada do hall do bloco A está queimada.', 'Manutenção', 'resolvida', '2026-08-05', 3, 2),
-('Lixo no corredor', 'Deixaram sacolas de lixo na área comum.', 'Limpeza', 'pendente', '2026-08-12', 3, 2);
+INSERT INTO denuncias (titulo, descricao, categoria, status, data_denuncias, id_usuario, id_condominio) 
+VALUES ('Barulho excessivo', 'Vizinho com som alto após as 22h', 'Perturbação', 'pendente', '2026-06-06', 1, 1);
 
--- Inserindo Alertas
-INSERT INTO alertas (tipo, valor, titulo, descricao, notificado, data_limite, status, id_condominio) VALUES 
-('aviso', NULL, 'Dedetização das Áreas Comuns', 'Acontecerá no próximo sábado das 08h às 12h.', 'todos', '2026-08-15', 'ativo', 1),
-('multa', 250.00, 'Multa por Uso Incorreto da Piscina', 'Infração das regras do regulamento interno.', 'Ap 34', '2026-08-30', 'ativo', 1);
+INSERT INTO alertas (tipo, valor, titulo, descricao, notificado, data_limite, status, id_condominio) 
+VALUES ('multa', 150.00, 'Estacionamento em vaga incorreta', 'Veículo estacionado na vaga de outro morador', 'todos', '2026-06-15', 'ativo', 1);
 
--- Inserindo Encomendas
-INSERT INTO encomenda (destinatario, unidade, data_chegada, transportadora, descricao, status, id_usuario) VALUES 
-('Ana Souza', 'Ap 34', '2026-08-11', 'Amazon', 'Caixa de papelão média', 'aguardando retirada', 2),
-('Bruno Lima', 'Ap 56', '2026-08-12', 'Mercado Livre', 'Pacote pequeno plástico', 'retirado', 3);
+INSERT INTO encomenda (destinatario, unidade, data_chegada, transportadora, descricao, status, id_usuario) 
+VALUES ('João Silva', 'Apartamento 101', '2026-06-06', 'Mercado Livre', 'Caixa média parda', 'aguardando retirada', 1);
 
-UPDATE usuarios SET senha = '$2y$10$4v9rMCH8G0N2.QdE7g0ZquIe7N0I3vHCHJpby/WlE3e0S8oX.9W1e' WHERE email = 'carlos@email.com';
- ALTER TABLE usuarios MODIFY COLUMN senha VARCHAR(255) NOT NULL;
+ALTER TABLE usuarios MODIFY senha VARCHAR(255) NOT NULL;
+
+SHOW COLUMNS FROM usuarios LIKE 'senha';
+select*from usuarios

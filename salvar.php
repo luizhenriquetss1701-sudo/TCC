@@ -3,7 +3,7 @@ session_start();
 
 $host = "localhost";
 $usuario_db = "root";
-$senha_db = "Lu1701#hen";
+$senha_db = "";
 $banco = "codigo"; 
 
 $conexao = new mysqli($host, $usuario_db, $senha_db, $banco);

@@ -7,10 +7,9 @@ if (!isset($_SESSION['id_condominio'])) {
 }
 $id_usuario = $_SESSION['id_usuario'] ?? null;
 
-$pdo = new PDO('mysql:host=localhost;dbname=codigo;charset=utf8', 'root', 'Lu1701#hen'); 
+$pdo = new PDO('mysql:host=localhost;dbname=codigo;charset=utf8', 'root', ''); 
 
 $id_condominio = $_SESSION['id_condominio'];
-$id_usuario = $_SESSION['id_usuario'] ?? null;
 
 $stmt = $pdo->prepare("
     SELECT 
@@ -72,13 +71,14 @@ $total_registros = count($denuncias);
             <a href="EncomendasAdmin.php" class="nav-item">
                 <i class="fas fa-box"></i> Encomendas
             </a>
+            <a href="MoradoresAdmin.php" class="nav-item ">
+                <i class="fas fa-users"></i> Moradores
+            </a>
             <a href="PerfilAdmin.php" class="nav-item">
                 <i class="fas fa-user"></i> Conta
             </a>
-            <a href="AdicionarConAdmin.php" class="nav-item">
-                <i class="fas fa-plus"></i> Adicionar Conta
-            </a>
         </nav>
+
 
         <div class="sidebar-footer">
             v1.0.0 · Maio 2026
@@ -113,56 +113,6 @@ $total_registros = count($denuncias);
                     <i class="fas fa-plus"></i> Nova Denúncia
                 </button>
 
-                <dialog id="modalDenuncia">
-                    <div class="modal-header">
-                        <h2>Nova Denúncia</h2>
-                        <button id="btnFechar" class="btn-fechar">&times;</button>
-                    </div>
-
-                    <form action="salvar.php" method="POST">
-                        <input type="hidden" name="id_usuario" value="<?= htmlspecialchars($id_usuario) ?>">
-
-                        <div class="form-group">
-                            <label for="titulo">TÍTULO</label>
-                            <input type="text" id="titulo" name="titulo" placeholder="Descreva o problema brevemente" required maxlength="300">
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="categoria">CATEGORIA</label>
-                                <select id="categoria" name="categoria" required>
-                                    <option value="Iluminação">Iluminação</option>
-                                    <option value="Manutenção">Manutenção</option>
-                                    <option value="Limpeza">Limpeza</option>
-                                    <option value="Segurança">Segurança</option>
-                                    <option value="Convivência">Convivência</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label for="prioridade">PRIORIDADE</label>
-                                <select id="prioridade" name="prioridade" required>
-                                    <option value="Baixa">Baixa</option>
-                                    <option value="Média" selected>Média</option>
-                                    <option value="Alta">Alta</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="form-group">
-                          <label for="local">LOCAL</label>
-                           <input type="text" id="local" name="local" placeholder="Ex: Bloco A, Garagem vaga 12..." required maxlength="100">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="descricao">DESCRIÇÃO DETALHADA</label>
-                            <textarea id="descricao" name="descricao" rows="4" placeholder="Descreva o problema com detalhes para facilitar o atendimento..." required></textarea>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" id="btnCancelar" class="btn-cancelar">Cancelar</button>
-                            <button type="submit" class="btn-registrar">Registrar Denúncia</button>
-                        </div>
-                    </form>
-                </dialog>
-
                 <a href="DenunciasAdmin.php" class="notification">
                     <i class="far fa-bell"></i>
                 </a>
@@ -182,16 +132,18 @@ $total_registros = count($denuncias);
             <div class="filter-bar">
                 <div class="search-input">
                     <i class="fas fa-search"></i>
-                    <input type="text" placeholder="Buscar por título, local, unidade...">
+                    <input type="text" id="inputBusca" placeholder="Buscar por título, local, unidade...">
                 </div>
-                <select class="filter-select">
+                
+                <select class="filter-select" id="selectStatus">
                     <option value="">Todos os status</option>
                     <option value="pendente">Pendente</option>
                     <option value="em andamento">Em Andamento</option>
                     <option value="resolvida">Resolvida</option>
                     <option value="rejeitada">Rejeitada</option>
                 </select>
-                <select class="filter-select">
+                
+                <select class="filter-select" id="selectCategoria">
                     <option value="">Todas as categorias</option>
                     <option value="Iluminação">Iluminação</option>
                     <option value="Manutenção">Manutenção</option>
@@ -218,11 +170,17 @@ $total_registros = count($denuncias);
                     <tbody>
                         <?php if (empty($denuncias)): ?>
                             <tr>
-                                <td colspan="6" style="text-align: center;">Nenhuma denúncia encontrada.</td>
+                                <td colspan="8" style="text-align: center;">Nenhuma denúncia encontrada.</td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($denuncias as $d): ?>
-                                <tr>
+                                <?php 
+                                    $stringTextoBusca = strtolower($d['titulo'] . ' ' . $d['local'] . ' ' . $d['apartamento'] . ' ' . $d['usuario_nome']);
+                                ?>
+                                <tr data-busca="<?= htmlspecialchars($stringTextoBusca, ENT_QUOTES) ?>" 
+                                    data-status="<?= htmlspecialchars($d['status'], ENT_QUOTES) ?>" 
+                                    data-categoria="<?= htmlspecialchars($d['categoria'], ENT_QUOTES) ?>">
+                                    
                                     <td class="id-cell">DEN-<?= str_pad($d['id_denuncias'], 3, '0', STR_PAD_LEFT) ?></td>
                                     <td>
                                         <div class="denuncia-title"><?= htmlspecialchars($d['titulo']) ?></div>
@@ -234,22 +192,20 @@ $total_registros = count($denuncias);
                                         </span>
                                     </td>
                                     <td>
-                                      <div class="denuncia-sub">
-                                       <i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($d['local']) ?>
-                                     </div>
-                                     <td>
-                                       <?php
-                                         $prio = strtolower($d['prioridade'] ?? 'Média');
-                                         $classeColor = ($prio == 'alta') ? 'prio-alta' : (($prio == 'baixa') ? 'prio-baixa' : 'prio-media');
-                                       ?>
-                                     <span class="prioridade-tag <?= $classeColor ?>">
-                                      <?= htmlspecialchars($d['prioridade'] ?? 'Média') ?>
-                                          </span>
-                                     </td>
-                                    
-                                    <td><?= date('d/m/Y', strtotime($d['data_denuncias'])) ?></td>
-                                    
+                                       <div class="denuncia-sub">
+                                        <i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($d['local']) ?>
+                                       </div>
                                     </td>
+                                    <td>
+                                       <?php
+                                           $prio = strtolower($d['prioridade'] ?? 'Média');
+                                           $classeColor = ($prio == 'alta') ? 'prio-alta' : (($prio == 'baixa') ? 'prio-baixa' : 'prio-media');
+                                       ?>
+                                       <span class="prioridade-tag <?= $classeColor ?>">
+                                        <?= htmlspecialchars($d['prioridade'] ?? 'Média') ?>
+                                       </span>
+                                    </td>
+                                    <td><?= date('d/m/Y', strtotime($d['data_denuncias'])) ?></td>
                                     <td>
                                         <span class="status-pill status-<?= str_replace(' ', '-', $d['status']) ?>">
                                             <?= ucfirst($d['status']) ?>
@@ -272,6 +228,58 @@ $total_registros = count($denuncias);
         </main>
     </div>
 
+   
+    <dialog id="modalDenuncia">
+        <div class="modal-header">
+            <h2>Nova Denúncia</h2>
+            <button id="btnFechar" class="btn-fechar">&times;</button>
+        </div>
+        <form action="salvar.php" method="POST">
+            <input type="hidden" name="id_usuario" value="<?= htmlspecialchars($id_usuario) ?>">
+
+            <div class="form-group">
+                <label for="titulo">TÍTULO</label>
+                <input type="text" id="titulo" name="titulo" placeholder="Descreva o problema brevemente" required maxlength="300">
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="categoria">CATEGORIA</label>
+                    <select id="categoria" name="categoria" required>
+                        <option value="Iluminação">Iluminação</option>
+                        <option value="Manutenção">Manutenção</option>
+                        <option value="Limpeza">Limpeza</option>
+                        <option value="Segurança">Segurança</option>
+                        <option value="Convivência">Convivência</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="prioridade">PRIORIDADE</label>
+                    <select id="prioridade" name="prioridade" required>
+                        <option value="Baixa">Baixa</option>
+                        <option value="Média" selected>Média</option>
+                        <option value="Alta">Alta</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="form-group">
+              <label for="local">LOCAL</label>
+               <input type="text" id="local" name="local" placeholder="Ex: Bloco A, Garagem vaga 12..." required maxlength="100">
+            </div>
+
+            <div class="form-group">
+                <label for="descricao">DESCRIÇÃO DETALHADA</label>
+                <textarea id="descricao" name="descricao" rows="4" placeholder="Descreva o problema com detalhes..." required></textarea>
+            </div>
+            
+            <div class="modal-footer">
+                <button type="button" id="btnCancelar" class="btn-cancelar">Cancelar</button>
+                <button type="submit" class="btn-registrar">Registrar Denúncia</button>
+            </div>
+        </form>
+    </dialog>
+
     <script>
         const modal = document.getElementById('modalDenuncia');
         const btnAbrir = document.getElementById('btnAbrir');
@@ -285,32 +293,70 @@ $total_registros = count($denuncias);
         }
 
         function atualizarStatus(id, novoStatus, selectElement) {
-    const formData = new URLSearchParams();
-    formData.append('id', id);
-    formData.append('status', novoStatus);
+            const formData = new URLSearchParams();
+            formData.append('id', id);
+            formData.append('status', novoStatus);
 
-    fetch('AtualizarStatus.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: formData.toString()
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.sucesso) {
-            const linha = selectElement.closest('tr');
-            const statusPill = linha.querySelector('.status-pill');
-            if (statusPill) {
-                statusPill.className = 'status-pill';
-                const statusClass = 'status-' + novoStatus.replace(/\s+/g, '-');
-                statusPill.classList.add(statusClass);
-                statusPill.textContent = novoStatus.charAt(0).toUpperCase() + novoStatus.slice(1);
-            }
-        } else {
-            alert('Erro ao atualizar status: ' + (data.mensagem || 'Tente novamente.'));
+            fetch('AtualizarStatus.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData.toString()
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.sucesso) {
+                    const linha = selectElement.closest('tr');
+                    linha.dataset.status = novoStatus; 
+                    const statusPill = linha.querySelector('.status-pill');
+                    if (statusPill) {
+                        statusPill.className = 'status-pill';
+                        const statusClass = 'status-' + novoStatus.replace(/\s+/g, '-');
+                        statusPill.classList.add(statusClass);
+                        statusPill.textContent = novoStatus.charAt(0).toUpperCase() + novoStatus.slice(1);
+                    }
+                } else {
+                    alert('Erro ao atualizar status: ' + (data.mensagem || 'Tente novamente.'));
+                }
+            })
+            .catch(error => {
+                console.error('Erro na requisição:', error);
+                alert('Ocorreu um erro ao conectar com o servidor.');
+            });
         }
-    })
-    .catch(error => {
-        console.error('Erro na requisição:', error);
-        alert('Ocorreu um erro ao conectar com o servidor.');
-    });
-}
+
+        const inputBusca = document.getElementById('inputBusca');
+        const selectStatus = document.getElementById('selectStatus');
+        const selectCategoria = document.getElementById('selectCategoria');
+
+        function aplicarFiltros() {
+            const termo = inputBusca.value.trim().toLowerCase();
+            const statusEscolhido = selectStatus.value;
+            const categoriaEscolhida = selectCategoria.value;
+
+            const linhas = document.querySelectorAll('.data-table tbody tr');
+
+            linhas.forEach(linha => {
+                if (!linha.dataset.busca) return; 
+
+                const buscaLinha = linha.dataset.busca;
+                const statusLinha = linha.dataset.status;
+                const categoriaLinha = linha.dataset.categoria;
+
+                const combinaBusca = !termo || buscaLinha.includes(termo);
+                const combinaStatus = !statusEscolhido || statusLinha === statusEscolhido;
+                const combinaCategoria = !categoriaEscolhida || categoriaLinha === categoriaEscolhida;
+
+                if (combinaBusca && combinaStatus && combinaCategoria) {
+                    linha.style.display = '';
+                } else {
+                    linha.style.display = 'none';
+                }
+            });
+        }
+
+        if (inputBusca) inputBusca.addEventListener('input', aplicarFiltros);
+        if (selectStatus) selectStatus.addEventListener('change', aplicarFiltros);
+        if (selectCategoria) selectCategoria.addEventListener('change', aplicarFiltros);
+    </script>
+</body>
+</html>
